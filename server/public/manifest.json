@@ -1,0 +1,10 @@
+{
+  "name": "Teleprompter Studio",
+  "short_name": "Teleprompter",
+  "description": "Teleprompter 9:16 (Reels) e 16:9 (YouTube) com controle remoto entre Mac e iPhone",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#000000",
+  "theme_color": "#000000",
+  "orientation": "any"
+}

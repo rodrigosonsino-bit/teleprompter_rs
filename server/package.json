@@ -1,0 +1,15 @@
+{
+  "name": "teleprompter-app",
+  "version": "1.0.0",
+  "description": "Teleprompter Web App (9:16 Reels & 16:9 YouTube) com controle remoto via WebSocket entre Mac e iPhone",
+  "type": "module",
+  "main": "server.mjs",
+  "scripts": {
+    "start": "node server.mjs",
+    "dev": "node --watch server.mjs"
+  },
+  "dependencies": {
+    "qrcode": "^1.5.4",
+    "ws": "^8.18.0"
+  }
+}

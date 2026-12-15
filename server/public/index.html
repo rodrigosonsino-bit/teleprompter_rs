@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="theme-color" content="#000000" />
+    <link rel="manifest" href="/manifest.json" />
+    <title>Teleprompter Studio — 9:16 &amp; 16:9</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <div id="app" class="app-shell">
+      <!-- Top Navigation Bar (auto-hidden in immersive prompter playback) -->
+      <header id="topbar" class="topbar">
+        <div class="brand">
+          <span class="brand-dot" id="wsDot" title="Status da conexão"></span>
+          <strong>Teleprompter</strong>
+          <span class="room-pill" id="roomBadge">Sala: LIVE</span>
+        </div>
+
+        <div class="mode-switch" role="tablist" aria-label="Modo de uso">
+          <button id="btnModePrompter" class="tab-btn active" type="button">
+            Prompter (Tela)
+          </button>
+          <button id="btnModeRemote" class="tab-btn" type="button">
+            Controle Mac
+          </button>
+        </div>
+
+        <div class="format-switch" aria-label="Formato de vídeo">
+          <button id="btnFormat916" class="pill-btn active" type="button">9:16 Reels</button>
+          <button id="btnFormat169" class="pill-btn" type="button">16:9 YouTube</button>
+        </div>
+
+        <button id="btnAuthModal" class="ctrl-btn" type="button">Entrar / Conta</button>
+      </header>
+
+      <!-- Quick Script Modal (accessible directly from Prompter screen) -->
+      <div id="quickScriptModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+        <div class="modal-card" style="width: min(100%, 560px);">
+          <div class="card-header">
+            <h2>Colar / Editar Roteiro</h2>
+            <button id="btnCloseQuickScript" class="ctrl-btn" type="button">✕</button>
+          </div>
+          <textarea
+            id="quickScriptInput"
+            class="script-editor"
+            placeholder="Cole ou digite seu texto aqui..."
+          ></textarea>
+          <div class="script-actions">
+            <button id="btnApplyQuickScript" class="ctrl-btn primary" type="button">
+              Aplicar texto no Teleprompter
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Auth Modal (Login & Cadastro) -->
+      <div id="authModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+        <div class="modal-card">
+          <div class="card-header">
+            <h2 id="authTitle">Entrar na conta</h2>
+            <button id="btnCloseAuth" class="ctrl-btn" type="button">✕</button>
+          </div>
+
+          <div class="mode-switch">
+            <button id="tabLogin" class="tab-btn active" type="button">Entrar</button>
+            <button id="tabRegister" class="tab-btn" type="button">Criar conta</button>
+          </div>
+
+          <form id="authForm" class="auth-form">
+            <label id="fieldNameWrapper" class="hidden">
+              Nome
+              <input id="authName" type="text" placeholder="Seu nome" />
+            </label>
+            <label>
+              E-mail
+              <input id="authEmail" type="email" required placeholder="voce@email.com" />
+            </label>
+            <label>
+              Senha (mín. 6 caracteres)
+              <input id="authPassword" type="password" required minlength="6" placeholder="••••••" />
+            </label>
+            <p id="authError" class="auth-error hidden"></p>
+            <button id="btnAuthSubmit" class="ctrl-btn primary lg" type="submit">Entrar</button>
+          </form>
+
+          <div id="accountSummary" class="account-summary hidden">
+            <p>Conectado como <strong id="lblUserName"></strong> (<span id="lblUserEmail"></span>)</p>
+            <p class="pairing-desc">Sua sala padrão: <strong id="lblUserRoom"></strong></p>
+            <button id="btnLogout" class="ctrl-btn" type="button">Sair da conta</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ================= PROMPTER VIEW (iPhone / Mac) ================= -->
+      <main id="prompterView" class="prompter-view format-916">
+        <!-- Optional camera background -->
+        <video id="cameraPreview" class="camera-preview hidden" autoplay muted playsinline></video>
+
+        <!-- Prompter stage -->
+        <div id="prompterStage" class="prompter-stage">
+          <!-- Safe-zone & camera eye-line guide -->
+          <div class="eyeline-guide" aria-hidden="true">
+            <span class="eyeline-tag">Olhe perto da câmera ▲</span>
+          </div>
+
+          <div id="scrollContainer" class="scroll-container">
+            <div class="scroll-spacer-top"></div>
+            <div id="prompterText" class="prompter-text"></div>
+            <div class="scroll-spacer-bottom"></div>
+          </div>
+        </div>
+
+        <!-- Countdown overlay -->
+        <div id="countdownOverlay" class="countdown-overlay hidden">
+          <span id="countdownNumber">3</span>
+        </div>
+
+        <!-- Floating Quick Controls -->
+        <section id="prompterControls" class="prompter-controls">
+          <div class="controls-row primary-row">
+            <button id="btnPlayPause" class="ctrl-btn primary" type="button">▶ Iniciar</button>
+            <button id="btnQuickScript" class="ctrl-btn" type="button" title="Colar ou editar o texto do roteiro">
+              ✏️ Roteiro
+            </button>
+            <button id="btnResetScroll" class="ctrl-btn" type="button" title="Voltar ao início">↺ Início</button>
+            <button id="btnVoiceFollow" class="ctrl-btn" type="button" title="Pausa quando você para de falar">
+              🎙 Voz: Off
+            </button>
+            <button id="btnToggleCamera" class="ctrl-btn" type="button" title="Ativar preview da câmera">
+              📷 Câmera
+            </button>
+            <button id="btnRecordVideo" class="ctrl-btn rec-btn" type="button" title="Gravar vídeo e áudio">
+              ● Gravar
+            </button>
+            <button id="btnStudioAudio" class="ctrl-btn active" type="button" title="Limpeza, EQ, compressão e masterização em tempo real">
+              🎛 Voz Studio: On
+            </button>
+            <button id="btnStudioVideo" class="ctrl-btn active" type="button" title="Correção automática de cor, luz e sombras">
+              ✨ Imagem Studio: On
+            </button>
+            <button id="btnDynamicZoom" class="ctrl-btn active" type="button" title="Aproxima/afasta o foco conforme a intensidade da fala">
+              🔍 Zoom Fala: On
+            </button>
+            <button id="btnTrimSilence" class="ctrl-btn active" type="button" title="Corta silêncios automaticamente preservando pausas dramáticas">
+              ✂️ Cortar Silêncio: On
+            </button>
+            <span id="recTimer" class="rec-timer hidden">● 00:00</span>
+            <button id="btnHideChrome" class="ctrl-btn icon-only" type="button" title="Ocultar barra">
+              ⤢
+            </button>
+          </div>
+
+          <div class="controls-row sliders-row">
+            <label class="slider-item">
+              <span>Velocidade <strong id="lblSpeed">45</strong></span>
+              <input id="rngSpeed" type="range" min="10" max="140" value="45" />
+            </label>
+            <label class="slider-item">
+              <span>Fonte <strong id="lblFontSize">38</strong>px</span>
+              <input id="rngFontSize" type="range" min="22" max="72" value="38" />
+            </label>
+            <label class="slider-item" id="zoneHeightWrapper">
+              <span>Zona 9:16 <strong id="lblZoneHeight">38</strong>%</span>
+              <input id="rngZoneHeight" type="range" min="25" max="85" value="38" />
+            </label>
+            <label class="slider-item">
+              <span>Zoom Câmera <strong id="lblCameraZoom">0.80</strong>x</span>
+              <input id="rngCameraZoom" type="range" min="35" max="140" value="80" />
+            </label>
+            <button id="btnMirror" class="ctrl-btn" type="button">⇄ Espelhar</button>
+          </div>
+        </section>
+
+        <!-- Minimal floating bar during clean camera/recording mode -->
+        <div id="minimalBar" class="minimal-bar hidden">
+          <button id="btnMiniPlay" class="ctrl-btn primary" type="button">▶</button>
+          <button id="btnMiniRecord" class="ctrl-btn rec-btn" type="button">● Gravar</button>
+          <span id="miniRecTimer" class="rec-timer hidden">● 00:00</span>
+          <button id="btnMiniSettings" class="ctrl-btn" type="button">⚙ Ajustes</button>
+        </div>
+
+        <!-- Tap hint when chrome is hidden -->
+        <button id="btnShowChrome" class="floating-restore hidden" type="button">
+          Mostrar controles
+        </button>
+      </main>
+
+      <!-- ================= REMOTE CONTROL VIEW (Mac) ================= -->
+      <main id="remoteView" class="remote-view hidden">
+        <div class="remote-grid">
+          <!-- Left column: Pairing & Live Controls -->
+          <section class="card panel-controls">
+            <div class="card-header">
+              <h2>Controle Remoto (Mac → iPhone)</h2>
+              <span id="presenceBadge" class="presence-badge">1 dispositivo na sala</span>
+            </div>
+
+            <div class="pairing-box">
+              <div class="qr-wrapper">
+                <img id="qrImage" alt="QR Code para abrir no iPhone" />
+              </div>
+              <div class="pairing-info">
+                <p class="pairing-title">Parear iPhone na mesma rede Wi-Fi</p>
+                <p class="pairing-desc">
+                  Aponte a câmera do iPhone para o QR Code ou abra:
+                </p>
+                <div class="link-row">
+                  <input id="pairingUrlInput" type="text" readonly />
+                  <button id="btnCopyUrl" class="ctrl-btn" type="button">Copiar</button>
+                </div>
+                <div class="room-row">
+                  <label>
+                    Sala:
+                    <input id="roomInput" type="text" maxlength="12" value="LIVE" />
+                  </label>
+                  <button id="btnJoinRoom" class="ctrl-btn" type="button">Conectar</button>
+                  <button id="btnNewRoom" class="ctrl-btn" type="button" title="Desconectar antigos e gerar nova sala">
+                    🔄 Nova Sala
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div class="remote-transport">
+              <button id="btnRemotePlay" class="ctrl-btn primary lg" type="button">
+                ▶ Iniciar no iPhone (Espaço)
+              </button>
+              <button id="btnRemoteReset" class="ctrl-btn lg" type="button">↺ Início (R)</button>
+              <button id="btnRemotePrev" class="ctrl-btn" type="button">▲ Parágrafo (←)</button>
+              <button id="btnRemoteNext" class="ctrl-btn" type="button">▼ Parágrafo (→)</button>
+            </div>
+
+            <div class="progress-monitor">
+              <div class="progress-meta">
+                <span>Progresso no iPhone</span>
+                <strong id="lblRemoteProgress">0%</strong>
+              </div>
+              <div class="progress-track">
+                <div id="remoteProgressBar" class="progress-fill"></div>
+              </div>
+            </div>
+
+            <div class="sliders-grid">
+              <label class="slider-item">
+                <span>Velocidade <strong id="lblRemoteSpeed">45</strong> px/s (↑/↓)</span>
+                <input id="rngRemoteSpeed" type="range" min="10" max="140" value="45" />
+              </label>
+              <label class="slider-item">
+                <span>Tamanho da Fonte <strong id="lblRemoteFont">38</strong>px</span>
+                <input id="rngRemoteFont" type="range" min="22" max="72" value="38" />
+              </label>
+              <label class="slider-item">
+                <span>Zona perto da câmera (9:16) <strong id="lblRemoteZone">38</strong>%</span>
+                <input id="rngRemoteZone" type="range" min="25" max="85" value="38" />
+              </label>
+              <label class="slider-item">
+                <span>Contagem regressiva <strong id="lblRemoteCountdown">3</strong>s</span>
+                <input id="rngRemoteCountdown" type="range" min="0" max="5" value="3" />
+              </label>
+            </div>
+
+            <div class="toggles-row">
+              <button id="btnRemoteFormat916" class="ctrl-btn active" type="button">9:16 Reels</button>
+              <button id="btnRemoteFormat169" class="ctrl-btn" type="button">16:9 YouTube</button>
+              <button id="btnRemoteMirror" class="ctrl-btn" type="button">⇄ Espelhar</button>
+              <button id="btnRemoteVoice" class="ctrl-btn" type="button">🎙 Seguir Voz: Off</button>
+            </div>
+          </section>
+
+          <!-- Right column: Script Editor & Saved Drafts -->
+          <section class="card panel-script">
+            <div class="card-header">
+              <h2>Roteiro</h2>
+              <div class="script-stats">
+                <span id="lblWordCount">0 palavras</span>
+                <span class="dot-sep">•</span>
+                <strong id="lblEstDuration">~0s</strong>
+              </div>
+            </div>
+
+            <p class="script-hint">
+              Dica: use <code>**texto**</code> para destacar palavras-chave e
+              <code>[PAUSA]</code> para marcar respiros.
+            </p>
+
+            <textarea
+              id="scriptEditor"
+              class="script-editor"
+              placeholder="Cole ou escreva seu roteiro aqui..."
+            ></textarea>
+
+            <div class="script-actions">
+              <button id="btnSyncScript" class="ctrl-btn primary" type="button">
+                Enviar para o iPhone
+              </button>
+              <button id="btnSaveDraft" class="ctrl-btn" type="button">Salvar rascunho</button>
+            </div>
+
+            <div class="drafts-section">
+              <h3>Roteiros salvos</h3>
+              <ul id="draftsList" class="drafts-list"></ul>
+            </div>
+          </section>
+        </div>
+      </main>
+    </div>
+
+    <div id="toast" class="toast hidden" role="status"></div>
+    <script src="/app.js" type="module"></script>
+  </body>
+</html>
